@@ -15,6 +15,7 @@ export default function AboutDialog({ onClose, onOpenUrl }: Props) {
         </div>
         <div className="about-body">
           <div className="about-title">Spanright Calibrate</div>
+          <div className="about-version">Version {__APP_VERSION__}</div>
           <p className="about-description">
             A desktop tool for visually calibrating multi-monitor layouts.
             Measures physical gaps, height offsets, and pixel density differences
