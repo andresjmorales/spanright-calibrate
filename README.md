@@ -48,8 +48,6 @@ Download the latest release from the [Releases page](https://github.com/andresjm
 |--------|-------------|
 | `.msi` | Standard Windows installer (recommended) |
 | `.exe` | NSIS installer |
-| `.zip` | Portable — extract and run, no installation needed |
-| `.tar.gz` | Compressed archive |
 | `.AppImage` | Linux — `chmod +x` and run, no installation needed |
 | `.deb` | Linux installer for Debian, Ubuntu and derivatives |
 
@@ -81,6 +79,10 @@ Most multi-monitor setups have monitors of different sizes, pixel densities, and
 5. **Fine-tunes the Windows virtual layout** — click the pencil (**Edit**) button above the virtual layout map to rearrange displays without leaving gaps: drag a display and it slides along its neighbours' edges (and around corners onto the next edge), snapping to aligned tops, bottoms and centres (hold Alt to skip snapping). For pixel-exact control, nudge with the arrow keys (1 px, Shift = 10 px, Ctrl = 100 px) or type exact X/Y coordinates; the panel shows how each edge lines up with its neighbours. After calibrating, **Match physical layout** suggests positions that make the cursor cross each edge where the screens physically meet. Nothing is written to Windows until you click **Apply** (with **Reset to system settings** and **Undo apply**).
 
 6. **Detailed monitor info** — each detected monitor has an info panel showing everything the OS and EDID data can provide: manufacturer, model, serial number, manufacture date, native resolution, color format, bit depth, gamma, refresh rate range, connection type, and more.
+
+7. **Remembers your setup** — the last calibration, manual monitor sizes and overlay line colors are kept between runs. The calibration is shown only while the same monitors are connected, on the same sides and at the same resolutions, so results from another setup are never exported by mistake.
+
+On startup the app asks GitHub whether a newer version has been released and shows a notice if so. You can turn this off in **Settings**. Nothing about your setup is sent.
 
 ## How Calibration Works
 
@@ -188,30 +190,31 @@ spanright-calibrate/
 │   │   └── AboutDialog.tsx       # About modal
 │   ├── hooks/
 │   │   └── useTauriCommands.ts   # Tauri invoke wrappers
+│   ├── calibrationStore.ts       # Remembered calibration, matched to the connected monitors
 │   ├── layoutEdit.ts             # Virtual layout editing + validation
-│   ├── layoutEdit.test.ts        # Vitest tests for the layout editor logic
+│   ├── updateCheck.ts            # New version check
+│   ├── *.test.ts                 # Vitest tests
 │   ├── spanrightUrl.ts           # Spanright URL encoder
 │   └── types.ts                  # Shared TypeScript types
-├── src-tauri/                    # Rust backend
-│   └── src/
-│       ├── lib.rs                # Tauri commands
-│       ├── gtk_main.rs           # Linux: GTK main-thread helpers
-│       ├── monitors/
-│       │   ├── discovery.rs      # Win32 monitor enumeration
-│       │   ├── linux.rs          # Linux monitor enumeration (GDK + /sys/class/drm EDID)
-│       │   ├── edid.rs           # EDID parsing (physical size + detailed info)
-│       │   ├── layout.rs         # Validate + apply virtual layout (ChangeDisplaySettingsEx / xrandr)
-│       │   └── models.rs         # Monitor data structures
-│       ├── calibration/
-│       │   ├── overlay/
-│       │   │   ├── mod.rs        # Shared overlay types + starting line positions
-│       │   │   ├── win.rs        # Windows: native fullscreen overlay (GDI drawing)
-│       │   │   └── linux.rs      # Linux: per-monitor full-screen webview windows
-│       │   └── mod.rs            # Calibration flow + math
-│       └── export/
-│           └── mod.rs            # Spanright JSON export
-└── docs/
-    └── PLAN.md                   # Detailed project specification
+└── src-tauri/                    # Rust backend
+    └── src/
+        ├── lib.rs                # Tauri commands
+        ├── settings.rs           # Remembered monitor sizes and line colors
+        ├── gtk_main.rs           # Linux: GTK main-thread helpers
+        ├── monitors/
+        │   ├── discovery.rs      # Win32 monitor enumeration
+        │   ├── linux.rs          # Linux monitor enumeration (GDK + /sys/class/drm EDID)
+        │   ├── edid.rs           # EDID parsing (physical size + detailed info)
+        │   ├── layout.rs         # Validate + apply virtual layout (ChangeDisplaySettingsEx / xrandr)
+        │   └── models.rs         # Monitor data structures
+        ├── calibration/
+        │   ├── overlay/
+        │   │   ├── mod.rs        # Shared overlay types + starting line positions
+        │   │   ├── win.rs        # Windows: native fullscreen overlay (GDI drawing)
+        │   │   └── linux.rs      # Linux: per-monitor full-screen webview windows
+        │   └── mod.rs            # Calibration flow + math
+        └── export/
+            └── mod.rs            # Spanright JSON export
 ```
 
 ## License
