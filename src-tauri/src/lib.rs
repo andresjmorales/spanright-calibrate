@@ -4,6 +4,8 @@ mod calibration;
 mod export;
 #[cfg(target_os = "linux")]
 mod gtk_main;
+#[cfg(target_os = "linux")]
+mod linux_env;
 mod monitors;
 mod settings;
 
@@ -254,18 +256,17 @@ fn open_url(url: String) -> Result<(), String> {
     if !(lower.starts_with("https://") || lower.starts_with("http://")) {
         return Err("Only http(s) URLs can be opened".into());
     }
-    let mut cmd = std::process::Command::new("xdg-open");
-    cmd.arg(&url);
-    // Inside an AppImage, the bundled libraries must not leak into the browser.
-    if std::env::var_os("APPIMAGE").is_some() {
-        cmd.env_remove("LD_LIBRARY_PATH").env_remove("GDK_PIXBUF_MODULE_FILE");
-    }
-    cmd.spawn()
+    linux_env::system_command("xdg-open")
+        .arg(&url)
+        .spawn()
         .map_err(|e| format!("Failed to open URL (xdg-open: {e})"))?;
     Ok(())
 }
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux_env::apply_nvidia_workaround();
+
     tauri::Builder::default()
         .setup(|app| {
             #[cfg(target_os = "linux")]
