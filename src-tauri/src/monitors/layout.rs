@@ -133,7 +133,7 @@ pub fn apply_positions(monitors: &[Monitor], rects: &[Rect]) -> Result<(), Strin
 /// X11 only: Wayland compositors don't let clients rearrange outputs.
 #[cfg(target_os = "linux")]
 pub fn apply_positions(monitors: &[Monitor], rects: &[Rect]) -> Result<(), String> {
-    use std::process::Command;
+    use crate::linux_env::system_command;
 
     if crate::gtk_main::is_wayland_session() {
         return Err("Changing the display arrangement isn't supported on Wayland. \
@@ -141,7 +141,7 @@ pub fn apply_positions(monitors: &[Monitor], rects: &[Rect]) -> Result<(), Strin
             .into());
     }
 
-    let query = Command::new("xrandr")
+    let query = system_command("xrandr")
         .arg("--query")
         .output()
         .map_err(|e| format!("Could not run xrandr ({e}). Install it (often in a package named x11-xserver-utils or xrandr) and try again."))?;
@@ -167,7 +167,7 @@ pub fn apply_positions(monitors: &[Monitor], rects: &[Rect]) -> Result<(), Strin
     // X11 has no negative coordinates: shift the new layout so it starts at (0, 0).
     let min_x = rects.iter().map(|r| r.x).min().unwrap_or(0);
     let min_y = rects.iter().map(|r| r.y).min().unwrap_or(0);
-    let mut cmd = Command::new("xrandr");
+    let mut cmd = system_command("xrandr");
     for (name, r) in names.iter().zip(rects) {
         cmd.arg("--output")
             .arg(name)
