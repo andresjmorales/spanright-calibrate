@@ -228,6 +228,7 @@ fn discover() -> Result<Vec<Found>, String> {
                 monitor_name: mfg_model,
                 adapter_name: conn.and_then(|c| c.driver.clone()).unwrap_or_default(),
                 monitor_device_id: conn.map(|c| c.name.clone()).unwrap_or_default(),
+                hardware_key: String::new(),
                 is_primary: i == primary,
                 resolution_x,
                 resolution_y,

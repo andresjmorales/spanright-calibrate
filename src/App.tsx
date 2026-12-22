@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import MonitorLayoutMap from "./components/MonitorLayoutMap";
 import PhysicalLayoutMap from "./components/PhysicalLayoutMap";
 import MonitorList from "./components/MonitorList";
@@ -15,20 +15,47 @@ import {
 import AboutDialog from "./components/AboutDialog";
 import SettingsDialog from "./components/SettingsDialog";
 import { buildSpanrightUrl, SPANRIGHT_BASE_URL } from "./spanrightUrl";
-import type { CalibrationResult, CalibrationStatus, Monitor } from "./types";
+import {
+  loadCalibration,
+  makeCalibration,
+  resultsFor,
+  storeCalibration,
+  type SavedCalibration,
+} from "./calibrationStore";
+import { findUpdate, RELEASES_URL, updateCheckEnabled } from "./updateCheck";
+import type { CalibrationStatus, Monitor } from "./types";
 
 export default function App() {
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [calibrationStatus, setCalibrationStatus] =
-    useState<CalibrationStatus>("idle");
-  const [calibrationResults, setCalibrationResults] = useState<
-    CalibrationResult[]
-  >([]);
+  const [calibrating, setCalibrating] = useState(false);
+  const [calibrationFailed, setCalibrationFailed] = useState(false);
+  const [calibration, setCalibration] = useState(loadCalibration);
+  const [newVersion, setNewVersion] = useState<string | null>(null);
   const [showAbout, setShowAbout] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [includeVirtualLayout, setIncludeVirtualLayout] = useState(false);
+
+  // Only results that still describe the connected monitors are shown. The
+  // calibration itself is kept, so docking a laptop again brings it back.
+  const matchingResults = useMemo(
+    () => resultsFor(calibration, monitors),
+    [calibration, monitors]
+  );
+  const calibrationResults = matchingResults ?? [];
+  const calibrationStatus: CalibrationStatus = calibrating
+    ? "in_progress"
+    : matchingResults
+      ? "complete"
+      : calibrationFailed
+        ? "error"
+        : "idle";
+
+  const changeCalibration = (next: SavedCalibration | null) => {
+    setCalibration(next);
+    storeCalibration(next);
+  };
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -47,51 +74,35 @@ export default function App() {
     refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    if (updateCheckEnabled()) findUpdate().then(setNewVersion);
+  }, []);
+
   const handleCalibrate = async () => {
-    setCalibrationStatus("in_progress");
+    setCalibrating(true);
+    setCalibrationFailed(false);
     setError(null);
     try {
       const results = await startCalibration();
-      setCalibrationResults(results);
-      setCalibrationStatus("complete");
       const freshMonitors = await discoverMonitors();
       setMonitors(freshMonitors);
+      changeCalibration(makeCalibration(freshMonitors, results));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (msg.includes("cancelled")) {
-        setCalibrationStatus("idle");
-      } else {
+      if (!msg.includes("cancelled")) {
         setError(msg);
-        setCalibrationStatus("error");
+        setCalibrationFailed(true);
       }
+    } finally {
+      setCalibrating(false);
     }
   };
 
-  // A new virtual layout doesn't change the physical calibration, but results
-  // record which side of its partner each monitor was on. If an edit swapped
-  // sides, those results no longer describe the desk, so drop them.
   const handleLayoutApplied = (updated: Monitor[], isUndo: boolean) => {
     // Someone who just set a precise layout wants Spanright to use it rather
     // than its auto arrangement, so include it in exports from now on.
     if (!isUndo) setIncludeVirtualLayout(true);
-    const byId = (list: Monitor[], id: number) => list.find((m) => m.id === id);
-    const sideFlipped = calibrationResults.some((r) => {
-      const [a0, b0, a1, b1] = [
-        byId(monitors, r.monitorId),
-        byId(monitors, r.boundTo),
-        byId(updated, r.monitorId),
-        byId(updated, r.boundTo),
-      ];
-      if (!a0 || !b0 || !a1 || !b1) return true;
-      return r.bindHorizontal
-        ? a0.positionX < b0.positionX !== a1.positionX < b1.positionX
-        : a0.positionY < b0.positionY !== a1.positionY < b1.positionY;
-    });
     setMonitors(updated);
-    if (sideFlipped) {
-      setCalibrationResults([]);
-      setCalibrationStatus("idle");
-    }
   };
 
   const [copyFeedback, setCopyFeedback] = useState(false);
@@ -184,6 +195,22 @@ export default function App() {
         </div>
       </div>
 
+      {newVersion && (
+        <div className="update-notice">
+          <span>Spanright Calibrate {newVersion} is available.</span>
+          <button className="btn btn-secondary" onClick={() => openUrl(RELEASES_URL)}>
+            Download
+          </button>
+          <button
+            className="info-close"
+            aria-label="Dismiss update notice"
+            onClick={() => setNewVersion(null)}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       <StatusBar
         monitorCount={monitors.length}
         loading={loading}
@@ -208,10 +235,8 @@ export default function App() {
         results={calibrationResults}
         monitors={monitors}
         onCalibrate={handleCalibrate}
-        onClear={() => {
-          setCalibrationResults([]);
-          setCalibrationStatus("idle");
-        }}
+        onClear={() => changeCalibration(null)}
+        measuredAt={monitors.length > 0 ? (calibration?.savedAt ?? null) : null}
       />
 
       {calibrationStatus === "complete" && calibrationResults.length > 0 && (

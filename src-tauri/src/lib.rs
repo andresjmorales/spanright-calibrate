@@ -5,18 +5,16 @@ mod export;
 #[cfg(target_os = "linux")]
 mod gtk_main;
 mod monitors;
+mod settings;
 
-use std::collections::HashMap;
-use std::sync::Mutex;
+use settings::SettingsStore;
+use tauri::Manager;
 
-struct DiagonalOverrides(Mutex<HashMap<usize, f64>>);
-struct OverlayColors(Mutex<[[u8; 3]; 2]>);
-
-fn get_monitors(overrides: &DiagonalOverrides) -> Result<Vec<monitors::Monitor>, String> {
+fn get_monitors(settings: &SettingsStore) -> Result<Vec<monitors::Monitor>, String> {
     let mut mons = monitors::discover_all()?;
-    let map = overrides.0.lock().unwrap();
+    let settings = settings.get();
     for m in &mut mons {
-        if let Some(&diag) = map.get(&m.id) {
+        if let Some(&diag) = settings.diagonals.get(&m.hardware_key) {
             monitors::set_physical_from_diagonal(m, diag);
             m.size_source = "manual".into();
             m.compute_derived();
@@ -25,37 +23,48 @@ fn get_monitors(overrides: &DiagonalOverrides) -> Result<Vec<monitors::Monitor>,
     Ok(mons)
 }
 
+fn hardware_key(id: usize) -> Result<String, String> {
+    monitors::discover_all()?
+        .into_iter()
+        .find(|m| m.id == id)
+        .map(|m| m.hardware_key)
+        .ok_or_else(|| "Monitor not found".into())
+}
+
 #[tauri::command]
 fn discover_monitors(
-    overrides: tauri::State<'_, DiagonalOverrides>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<Vec<monitors::Monitor>, String> {
-    get_monitors(&overrides)
+    get_monitors(&settings)
 }
 
 #[tauri::command]
 fn set_monitor_diagonal(
     id: usize,
     diagonal: f64,
-    overrides: tauri::State<'_, DiagonalOverrides>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<(), String> {
-    if diagonal <= 0.0 || diagonal > 200.0 {
+    if !settings::valid_diagonal(diagonal) {
         return Err("Diagonal must be between 0 and 200 inches".into());
     }
     // EDID sizes can be overridden too (the UI asks for an explicit "override"),
     // since some TVs and projectors report bogus physical sizes.
-    if !monitors::discover_all()?.iter().any(|m| m.id == id) {
-        return Err("Monitor not found".into());
-    }
-    overrides.0.lock().unwrap().insert(id, diagonal);
+    let key = hardware_key(id)?;
+    settings.update(|s| {
+        s.diagonals.insert(key, diagonal);
+    });
     Ok(())
 }
 
 #[tauri::command]
 fn clear_monitor_diagonal(
     id: usize,
-    overrides: tauri::State<'_, DiagonalOverrides>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<(), String> {
-    overrides.0.lock().unwrap().remove(&id);
+    let key = hardware_key(id)?;
+    settings.update(|s| {
+        s.diagonals.remove(&key);
+    });
     Ok(())
 }
 
@@ -63,29 +72,26 @@ fn clear_monitor_diagonal(
 fn set_overlay_colors(
     color1: [u8; 3],
     color2: [u8; 3],
-    colors: tauri::State<'_, OverlayColors>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<(), String> {
-    let mut c = colors.0.lock().unwrap();
-    *c = [color1, color2];
+    settings.update(|s| s.overlay_colors = [color1, color2]);
     Ok(())
 }
 
 #[tauri::command]
 fn get_overlay_colors(
-    colors: tauri::State<'_, OverlayColors>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<[[u8; 3]; 2], String> {
-    let c = colors.0.lock().unwrap();
-    Ok(*c)
+    Ok(settings.get().overlay_colors)
 }
 
 #[cfg(windows)]
 #[tauri::command]
 fn start_calibration(
-    overrides: tauri::State<'_, DiagonalOverrides>,
-    colors: tauri::State<'_, OverlayColors>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<Vec<calibration::CalibrationResult>, String> {
-    let monitors = get_monitors(&overrides)?;
-    let c = colors.0.lock().unwrap();
+    let monitors = get_monitors(&settings)?;
+    let c = settings.get().overlay_colors;
     calibration::run_calibration(&monitors, c[0], c[1])
 }
 
@@ -94,11 +100,10 @@ fn start_calibration(
 #[cfg(not(windows))]
 #[tauri::command]
 async fn start_calibration(
-    overrides: tauri::State<'_, DiagonalOverrides>,
-    colors: tauri::State<'_, OverlayColors>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<Vec<calibration::CalibrationResult>, String> {
-    let monitors = get_monitors(&overrides)?;
-    let c = *colors.0.lock().unwrap();
+    let monitors = get_monitors(&settings)?;
+    let c = settings.get().overlay_colors;
     tauri::async_runtime::spawn_blocking(move || calibration::run_calibration(&monitors, c[0], c[1]))
         .await
         .map_err(|e| format!("Calibration failed: {e}"))?
@@ -120,9 +125,9 @@ fn overlay_finish(token: u64, cancelled: bool, segments: [i32; 4], gap: i32) {
 fn export_calibration_json(
     results: Vec<calibration::CalibrationResult>,
     include_virtual_layout: bool,
-    overrides: tauri::State<'_, DiagonalOverrides>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<String, String> {
-    let monitors = get_monitors(&overrides)?;
+    let monitors = get_monitors(&settings)?;
     export::export_json(&monitors, &results, include_virtual_layout)
 }
 
@@ -130,9 +135,9 @@ fn export_calibration_json(
 fn save_calibration_file(
     results: Vec<calibration::CalibrationResult>,
     include_virtual_layout: bool,
-    overrides: tauri::State<'_, DiagonalOverrides>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<String, String> {
-    let monitors = get_monitors(&overrides)?;
+    let monitors = get_monitors(&settings)?;
     let json = export::export_json(&monitors, &results, include_virtual_layout)?;
 
     let file = rfd::FileDialog::new()
@@ -157,11 +162,11 @@ fn save_calibration_file(
 #[tauri::command]
 fn apply_monitor_positions(
     positions: Vec<monitors::layout::MonitorPosition>,
-    overrides: tauri::State<'_, DiagonalOverrides>,
+    settings: tauri::State<'_, SettingsStore>,
 ) -> Result<Vec<monitors::Monitor>, String> {
     use monitors::layout::{apply_positions, validate_layout, Rect};
 
-    let current = get_monitors(&overrides)?;
+    let current = get_monitors(&settings)?;
     if positions.len() != current.len()
         || current.iter().any(|m| positions.iter().filter(|p| p.id == m.id).count() != 1)
     {
@@ -193,7 +198,7 @@ fn apply_monitor_positions(
     apply_positions(&current, &rects)?;
 
     #[allow(unused_mut)]
-    let mut updated = get_monitors(&overrides)?;
+    let mut updated = get_monitors(&settings)?;
     // GDK only sees the new X11 layout once the main loop has handled the change
     // events, after this command returns, so report the layout xrandr was given.
     #[cfg(target_os = "linux")]
@@ -262,13 +267,13 @@ fn open_url(url: String) -> Result<(), String> {
 
 pub fn run() {
     tauri::Builder::default()
-        .setup(|_app| {
+        .setup(|app| {
             #[cfg(target_os = "linux")]
-            gtk_main::set_app(_app.handle().clone());
+            gtk_main::set_app(app.handle().clone());
+            let path = app.path().app_config_dir().ok().map(|dir| dir.join("settings.json"));
+            app.manage(SettingsStore::load(path));
             Ok(())
         })
-        .manage(DiagonalOverrides(Mutex::new(HashMap::new())))
-        .manage(OverlayColors(Mutex::new([[0, 229, 255], [255, 109, 0]])))
         .invoke_handler(tauri::generate_handler![
             discover_monitors,
             set_monitor_diagonal,

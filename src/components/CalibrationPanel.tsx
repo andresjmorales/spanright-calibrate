@@ -7,6 +7,8 @@ interface Props {
   monitors: Monitor[];
   onCalibrate: () => void;
   onClear: () => void;
+  /** When the saved calibration was measured, if there is one (it may be for other monitors). */
+  measuredAt: number | null;
 }
 
 export default function CalibrationPanel({
@@ -16,13 +18,21 @@ export default function CalibrationPanel({
   monitors,
   onCalibrate,
   onClear,
+  measuredAt,
 }: Props) {
   const canCalibrate = monitorCount >= 2 && status !== "in_progress";
 
+  const measuredOn =
+    measuredAt === null
+      ? ""
+      : new Date(measuredAt).toLocaleDateString(undefined, { dateStyle: "medium" });
+
   const statusText: Record<CalibrationStatus, string> = {
-    idle: "Not calibrated",
+    idle: measuredOn
+      ? `Not calibrated for these monitors (last calibration, ${measuredOn}, was for a different setup)`
+      : "Not calibrated",
     in_progress: "Calibration in progress...",
-    complete: "Calibration complete",
+    complete: `Calibration complete (measured ${measuredOn})`,
     error: "Calibration failed",
   };
 

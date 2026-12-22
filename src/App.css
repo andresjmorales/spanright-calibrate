@@ -315,6 +315,21 @@ html, body, #root {
   50% { opacity: 0.4; }
 }
 
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.update-notice span {
+  flex: 1;
+}
+
 .error-message {
   padding: 10px 14px;
   background: rgba(231, 76, 111, 0.1);

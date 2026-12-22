@@ -10,6 +10,9 @@ pub struct Monitor {
     pub adapter_name: String,
     /// Hardware path from EnumDisplayDevices, e.g. "MONITOR\HPN3645\{guid}\0001"
     pub monitor_device_id: String,
+    /// Identifies the physical monitor between runs, unlike `id` (enumeration
+    /// order). Set by `discover_all`.
+    pub hardware_key: String,
     pub is_primary: bool,
 
     pub resolution_x: u32,

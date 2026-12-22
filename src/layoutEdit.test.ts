@@ -26,6 +26,7 @@ function mon(
     monitorName: "",
     adapterName: "",
     monitorDeviceId: "",
+    hardwareKey: `${id}`,
     isPrimary: id === 0,
     resolutionX: w,
     resolutionY: h,

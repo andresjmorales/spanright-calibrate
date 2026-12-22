@@ -87,6 +87,7 @@ pub fn enumerate_monitors() -> Result<Vec<Monitor>, String> {
             monitor_name,
             adapter_name: adapter_string,
             monitor_device_id,
+            hardware_key: String::new(),
             is_primary,
             resolution_x: devmode.dmPelsWidth,
             resolution_y: devmode.dmPelsHeight,
