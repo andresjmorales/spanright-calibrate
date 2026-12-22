@@ -5,6 +5,8 @@ export interface Monitor {
   monitorName: string;
   adapterName: string;
   monitorDeviceId: string;
+  /** Identifies the physical monitor between runs; `id` is only its enumeration order. */
+  hardwareKey: string;
   isPrimary: boolean;
   resolutionX: number;
   resolutionY: number;
@@ -33,11 +35,3 @@ export interface CalibrationResult {
 }
 
 export type CalibrationStatus = "idle" | "in_progress" | "complete" | "error";
-
-export interface AppState {
-  monitors: Monitor[];
-  calibrationResults: CalibrationResult[];
-  calibrationStatus: CalibrationStatus;
-  error: string | null;
-  loading: boolean;
-}

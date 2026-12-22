@@ -43,6 +43,7 @@ function round4(v: number): number {
   return Math.round(v * 10000) / 10000;
 }
 
+/** Keep in sync with `format_resolution` in src-tauri/src/export/mod.rs. */
 function formatResolution(rx: number, ry: number): string {
   const map: Record<string, string> = {
     "1920x1080": "FHD",
@@ -52,6 +53,8 @@ function formatResolution(rx: number, ry: number): string {
     "3440x1440": "UWQHD",
     "3840x2160": "4K",
     "3840x1600": "UW4K",
+    "5120x2160": "5K UW",
+    "5120x1440": "DQHD",
   };
   return map[`${rx}x${ry}`] || `${rx}x${ry}`;
 }

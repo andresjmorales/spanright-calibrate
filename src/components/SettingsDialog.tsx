@@ -3,6 +3,7 @@ import {
   getOverlayColors,
   setOverlayColors,
 } from "../hooks/useTauriCommands";
+import { setUpdateCheckEnabled, updateCheckEnabled } from "../updateCheck";
 
 interface Props {
   onClose: () => void;
@@ -27,6 +28,7 @@ function hexToRgb(hex: string): [number, number, number] {
 export default function SettingsDialog({ onClose }: Props) {
   const [color1, setColor1] = useState("#00e5ff");
   const [color2, setColor2] = useState("#ff6d00");
+  const [checkUpdates, setCheckUpdates] = useState(updateCheckEnabled);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export default function SettingsDialog({ onClose }: Props) {
     setSaving(true);
     try {
       await setOverlayColors(hexToRgb(color1), hexToRgb(color2));
+      setUpdateCheckEnabled(checkUpdates);
       onClose();
     } catch (e) {
       console.error(e);
@@ -87,6 +90,17 @@ export default function SettingsDialog({ onClose }: Props) {
                 <span className="color-hex">{color2}</span>
               </label>
             </div>
+          </div>
+          <div className="settings-section">
+            <div className="settings-section-title">Updates</div>
+            <label className="color-label">
+              <input
+                type="checkbox"
+                checked={checkUpdates}
+                onChange={(e) => setCheckUpdates(e.target.checked)}
+              />
+              <span>Check GitHub for a new version on startup</span>
+            </label>
           </div>
           <div className="settings-actions">
             <button

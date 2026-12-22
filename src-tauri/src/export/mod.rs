@@ -289,7 +289,8 @@ pub fn export_json(
     serde_json::to_string_pretty(&[config]).map_err(|e| format!("JSON serialization: {e}"))
 }
 
-fn format_resolution(rx: u32, ry: u32) -> &'static str {
+/// Keep in sync with `formatResolution` in src/spanrightUrl.ts.
+fn format_resolution(rx: u32, ry: u32) -> String {
     match (rx, ry) {
         (1920, 1080) => "FHD",
         (1920, 1200) => "WUXGA",
@@ -300,8 +301,9 @@ fn format_resolution(rx: u32, ry: u32) -> &'static str {
         (3840, 1600) => "UW4K",
         (5120, 2160) => "5K UW",
         (5120, 1440) => "DQHD",
-        _ => "",
+        _ => return format!("{rx}x{ry}"),
     }
+    .to_string()
 }
 
 fn round2(v: f64) -> f64 {
@@ -339,6 +341,7 @@ mod tests {
             monitor_name: String::new(),
             adapter_name: String::new(),
             monitor_device_id: String::new(),
+            hardware_key: String::new(),
             is_primary: id == 0,
             resolution_x: rx,
             resolution_y: ry,
