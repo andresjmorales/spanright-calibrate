@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf squashfs-tools
 
       - name: Setup Node
         uses: actions/setup-node@v5
@@ -59,3 +59,27 @@ jobs:
           prerelease: false
           includeUpdaterJson: false
           args: --bundles ${{ matrix.bundles }}
+
+      # Tauri packs the AppImage's launcher (AppRun.wrapped) with mode 0770, so
+      # only root can start the app and the AppImage catalog's test fails.
+      # Repack it so every file is readable, and the launchers executable, for
+      # all users, then replace the AppImage that the step above uploaded.
+      - name: Make the AppImage runnable for every user
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          images=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [ ${#images[@]} -eq 0 ]; then
+            echo "No AppImage was built" >&2
+            exit 1
+          fi
+          for img in "${images[@]}"; do
+            bash scripts/fix-appimage-permissions.sh "$img"
+            # GitHub turns spaces in asset names into dots, so match that name.
+            name="$(basename "$img")"
+            cp "$img" "$RUNNER_TEMP/${name// /.}"
+            gh release upload "$TAG" "$RUNNER_TEMP/${name// /.}" --clobber
+          done
