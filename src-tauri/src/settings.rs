@@ -1,4 +1,4 @@
-//! Choices remembered between runs: manual monitor sizes and overlay line colors.
+//! Choices remembered between runs: manual monitor sizes and overlay colors.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -10,7 +10,9 @@ use std::sync::{Mutex, MutexGuard};
 pub struct Settings {
     /// Manual diagonal in inches, by `Monitor::hardware_key`.
     pub diagonals: HashMap<String, f64>,
+    /// The two line colors.
     pub overlay_colors: [[u8; 3]; 2],
+    pub overlay_background: [u8; 3],
 }
 
 impl Default for Settings {
@@ -18,6 +20,8 @@ impl Default for Settings {
         Self {
             diagonals: HashMap::new(),
             overlay_colors: [[0, 229, 255], [255, 109, 0]],
+            // Dark, because glare from a bright screen makes lines harder to match.
+            overlay_background: [22, 25, 32],
         }
     }
 }
@@ -91,6 +95,7 @@ mod tests {
         store.update(|s| {
             s.diagonals.insert("A".into(), 43.0);
             s.overlay_colors = [[1, 2, 3], [4, 5, 6]];
+            s.overlay_background = [7, 8, 9];
         });
 
         let reloaded = SettingsStore::load(Some(path.clone()));
@@ -110,6 +115,7 @@ mod tests {
         let store = SettingsStore::load(Some(path.clone()));
         assert_eq!(store.get().diagonals, HashMap::from([("A".to_string(), 27.0)]));
         assert_eq!(store.get().overlay_colors, Settings::default().overlay_colors);
+        assert_eq!(store.get().overlay_background, Settings::default().overlay_background);
         std::fs::remove_file(path).unwrap();
     }
 }

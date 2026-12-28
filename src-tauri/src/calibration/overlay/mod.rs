@@ -6,6 +6,9 @@
 
 use serde::Serialize;
 
+mod colors;
+pub use colors::OverlayColors;
+
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]
@@ -40,8 +43,7 @@ pub struct OverlayConfig {
     /// Per-monitor midpoints from the scale step (y-coords for horizontal, x for vertical).
     /// [0] = midpoint on m1, [1] = midpoint on m2.
     pub temp_middles: Option<[i32; 2]>,
-    pub color1: [u8; 3],
-    pub color2: [u8; 3],
+    pub colors: OverlayColors,
 }
 
 pub struct OverlayResult {
@@ -66,8 +68,7 @@ pub struct OverlayView {
     pub segments: [i32; 4],
     pub mid_m1: i32,
     pub mid_m2: i32,
-    pub color1: [u8; 3],
-    pub color2: [u8; 3],
+    pub colors: OverlayColors,
 }
 
 /// Starting positions of the four scale lines (`[color1_m1, color1_m2, color2_m1, color2_m2]`;

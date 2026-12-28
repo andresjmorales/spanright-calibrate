@@ -17,12 +17,12 @@ interface PhysicalRect {
 }
 
 const COLORS = [
-  { bg: "rgba(108,141,250,0.22)", border: "#6c8dfa", text: "#a8bffc" },
-  { bg: "rgba(76,175,125,0.22)", border: "#4caf7d", text: "#8fd4ad" },
-  { bg: "rgba(245,166,35,0.22)", border: "#f5a623", text: "#f5c96a" },
-  { bg: "rgba(231,76,111,0.22)", border: "#e74c6f", text: "#f0a0b4" },
-  { bg: "rgba(160,120,240,0.22)", border: "#a078f0", text: "#c4aef5" },
-  { bg: "rgba(80,200,200,0.22)", border: "#50c8c8", text: "#90dede" },
+  { bg: "rgba(108,141,250,0.22)", border: "#6c8dfa", text: "var(--monitor-text-1)" },
+  { bg: "rgba(76,175,125,0.22)", border: "#4caf7d", text: "var(--monitor-text-2)" },
+  { bg: "rgba(245,166,35,0.22)", border: "#f5a623", text: "var(--monitor-text-3)" },
+  { bg: "rgba(231,76,111,0.22)", border: "#e74c6f", text: "var(--monitor-text-4)" },
+  { bg: "rgba(160,120,240,0.22)", border: "#a078f0", text: "var(--monitor-text-5)" },
+  { bg: "rgba(80,200,200,0.22)", border: "#50c8c8", text: "var(--monitor-text-6)" },
 ];
 
 function buildPhysicalLayout(
@@ -160,7 +160,7 @@ export default function PhysicalLayoutMap({ monitors, results }: Props) {
                     y1={annotY - 4}
                     x2={gapX1}
                     y2={annotY + 4}
-                    stroke="#9aa0a6"
+                    stroke="var(--text-secondary)"
                     strokeWidth={1}
                   />
                   <line
@@ -168,7 +168,7 @@ export default function PhysicalLayoutMap({ monitors, results }: Props) {
                     y1={annotY}
                     x2={gapX2}
                     y2={annotY}
-                    stroke="#9aa0a6"
+                    stroke="var(--text-secondary)"
                     strokeWidth={1}
                     strokeDasharray="3,2"
                   />
@@ -177,14 +177,14 @@ export default function PhysicalLayoutMap({ monitors, results }: Props) {
                     y1={annotY - 4}
                     x2={gapX2}
                     y2={annotY + 4}
-                    stroke="#9aa0a6"
+                    stroke="var(--text-secondary)"
                     strokeWidth={1}
                   />
                   <text
                     x={(gapX1 + gapX2) / 2}
                     y={annotY - 8}
                     textAnchor="middle"
-                    fill="#9aa0a6"
+                    fill="var(--text-secondary)"
                     fontSize={9}
                   >
                     {gapInches.toFixed(2)}"
@@ -209,22 +209,22 @@ export default function PhysicalLayoutMap({ monitors, results }: Props) {
 
             return (
               <g key={`gap-${r.monitorId}`} opacity={0.6}>
-                <line x1={annotX - 4} y1={gapY1} x2={annotX + 4} y2={gapY1} stroke="#9aa0a6" strokeWidth={1} />
+                <line x1={annotX - 4} y1={gapY1} x2={annotX + 4} y2={gapY1} stroke="var(--text-secondary)" strokeWidth={1} />
                 <line
                   x1={annotX}
                   y1={gapY1}
                   x2={annotX}
                   y2={gapY2}
-                  stroke="#9aa0a6"
+                  stroke="var(--text-secondary)"
                   strokeWidth={1}
                   strokeDasharray="3,2"
                 />
-                <line x1={annotX - 4} y1={gapY2} x2={annotX + 4} y2={gapY2} stroke="#9aa0a6" strokeWidth={1} />
+                <line x1={annotX - 4} y1={gapY2} x2={annotX + 4} y2={gapY2} stroke="var(--text-secondary)" strokeWidth={1} />
                 <text
                   x={annotX - 8}
                   y={midY}
                   textAnchor="middle"
-                  fill="#9aa0a6"
+                  fill="var(--text-secondary)"
                   fontSize={9}
                   transform={`rotate(-90 ${annotX - 8} ${midY})`}
                 >

@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf squashfs-tools
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf squashfs-tools zsync
 
       - name: Setup Node
         uses: actions/setup-node@v5
@@ -64,11 +64,14 @@ jobs:
       # only root can start the app and the AppImage catalog's test fails.
       # Repack it so every file is readable, and the launchers executable, for
       # all users, then replace the AppImage that the step above uploaded.
-      - name: Make the AppImage runnable for every user
+      # Also embed update information and publish the matching .zsync file, so
+      # AppImageUpdate and similar tools can update to the latest release.
+      - name: Make the AppImage runnable for every user and updatable
         if: runner.os == 'Linux'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          UPDATE_INFO: gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|Spanright.Calibrate_*_amd64.AppImage.zsync
         run: |
           shopt -s nullglob
           images=(src-tauri/target/release/bundle/appimage/*.AppImage)
@@ -78,8 +81,11 @@ jobs:
           fi
           for img in "${images[@]}"; do
             bash scripts/fix-appimage-permissions.sh "$img"
+            bash scripts/set-appimage-update-info.sh "$img" "$UPDATE_INFO"
             # GitHub turns spaces in asset names into dots, so match that name.
             name="$(basename "$img")"
-            cp "$img" "$RUNNER_TEMP/${name// /.}"
-            gh release upload "$TAG" "$RUNNER_TEMP/${name// /.}" --clobber
+            name="${name// /.}"
+            cp "$img" "$RUNNER_TEMP/$name"
+            (cd "$RUNNER_TEMP" && zsyncmake -u "$name" -o "$name.zsync" "$name")
+            gh release upload "$TAG" "$RUNNER_TEMP/$name" "$RUNNER_TEMP/$name.zsync" --clobber
           done

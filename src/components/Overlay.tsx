@@ -10,8 +10,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
+import type { RGB } from "../color";
 
-type RGB = [number, number, number];
 interface Rect {
   x: number;
   y: number;
@@ -29,8 +29,7 @@ interface OverlayView {
   segments: [number, number, number, number];
   midM1: number;
   midM2: number;
-  color1: RGB;
-  color2: RGB;
+  colors: Record<"line1" | "line2" | "background" | "inactive" | "frame" | "label" | "text", RGB>;
 }
 interface Lines {
   token: number;
@@ -67,7 +66,6 @@ export default function Overlay({ label, monitorIdx }: { label: string; monitorI
   useEffect(() => {
     document.body.style.margin = "0";
     document.body.style.overflow = "hidden";
-    document.body.style.background = "rgb(10,12,18)";
     const unlisten = [
       listen<OverlayView>(VIEW_EVENT, (e) => applyView(e.payload)),
       listen<LinesMessage>(STATE_EVENT, (e) => {
@@ -103,12 +101,7 @@ export default function Overlay({ label, monitorIdx }: { label: string; monitorI
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    if (!view || !lines || !rect) {
-      ctx.fillStyle = "rgb(10,12,18)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
+    if (!canvas || !ctx || !view || !lines || !rect) return;
     canvas.width = rect.w;
     canvas.height = rect.h;
     ctx.setTransform(1, 0, 0, 1, -rect.x, -rect.y);
@@ -240,20 +233,20 @@ function drawScene(ctx: CanvasRenderingContext2D, v: OverlayView, l: Lines) {
   const m1 = v.monitors[v.m1Idx]!;
   const m2 = v.monitors[v.m2Idx]!;
 
-  // Background: dark everywhere, slightly lighter on the pair being calibrated.
-  ctx.fillStyle = "rgb(10,12,18)";
+  // The pair being calibrated stands out from the other monitors.
+  ctx.fillStyle = css(v.colors.inactive);
   for (const m of v.monitors) ctx.fillRect(m.x, m.y, m.w, m.h);
-  ctx.fillStyle = "rgb(22,25,32)";
+  ctx.fillStyle = css(v.colors.background);
   for (const m of [m1, m2]) ctx.fillRect(m.x, m.y, m.w, m.h);
 
-  ctx.strokeStyle = "rgb(60,65,80)";
+  ctx.strokeStyle = css(v.colors.frame);
   ctx.lineWidth = 1;
   for (const m of [m1, m2]) ctx.strokeRect(m.x + 0.5, m.y + 0.5, m.w - 1, m.h - 1);
 
-  v.monitors.forEach((m, i) => drawMonitorLabel(ctx, m, v.labels[i] ?? ""));
+  v.monitors.forEach((m, i) => drawMonitorLabel(ctx, m, v.labels[i] ?? "", css(v.colors.label)));
 
-  const c1 = css(v.color1);
-  const c2 = css(v.color2);
+  const c1 = css(v.colors.line1);
+  const c2 = css(v.colors.line2);
 
   if (v.step === "scale") {
     const t = 6;
@@ -272,8 +265,8 @@ function drawScene(ctx: CanvasRenderingContext2D, v: OverlayView, l: Lines) {
     const text = v.bindHorizontal
       ? "Drag each colored line so it sits at the same physical height on both displays.  Keep both lines far apart for best accuracy.  |  Arrow keys: ±1px  |  Enter: confirm  |  Esc: cancel"
       : "Drag each colored line so it sits at the same physical left-right position on both displays.  Keep both lines far apart for best accuracy.  |  Arrow keys: ±1px  |  Enter: confirm  |  Esc: cancel";
-    drawText(ctx, m1.x + 20, m1.y + m1.h - 60, text);
-    drawText(ctx, m2.x + 20, m2.y + m2.h - 60, text);
+    drawText(ctx, m1.x + 20, m1.y + m1.h - 60, text, css(v.colors.text));
+    drawText(ctx, m2.x + 20, m2.y + m2.h - 60, text, css(v.colors.text));
     return;
   }
 
@@ -301,8 +294,8 @@ function drawScene(ctx: CanvasRenderingContext2D, v: OverlayView, l: Lines) {
     line(ctx, bottomMid - gap - inset, byBottom + inset, bottomMid - gap - arm, byBottom + arm, c2, pen);
   }
   const text = `Gap: ${gap}px  |  Drag or arrow keys to adjust so both diagonal lines are aligned  |  Enter: confirm  |  Esc: cancel`;
-  drawText(ctx, m1.x + 20, m1.y + m1.h - 40, text);
-  drawText(ctx, m2.x + 20, m2.y + m2.h - 40, text);
+  drawText(ctx, m1.x + 20, m1.y + m1.h - 40, text, css(v.colors.text));
+  drawText(ctx, m2.x + 20, m2.y + m2.h - 40, text, css(v.colors.text));
 }
 
 function fill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
@@ -320,19 +313,19 @@ function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number,
   ctx.stroke();
 }
 
-function drawText(ctx: CanvasRenderingContext2D, x: number, y: number, text: string) {
-  ctx.fillStyle = "rgb(160,165,175)";
+function drawText(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {
+  ctx.fillStyle = color;
   ctx.font = "16px system-ui, sans-serif";
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   ctx.fillText(text, x, y);
 }
 
-function drawMonitorLabel(ctx: CanvasRenderingContext2D, m: Rect, label: string) {
+function drawMonitorLabel(ctx: CanvasRenderingContext2D, m: Rect, label: string, color: string) {
   if (!label) return;
   const fontHeight = Math.min(Math.max(Math.floor(m.h / 35), 20), 70);
   ctx.font = `${fontHeight}px system-ui, sans-serif`;
-  ctx.fillStyle = "rgb(80,85,105)";
+  ctx.fillStyle = color;
   ctx.textBaseline = "top";
   ctx.textAlign = "center";
   const lines = label.split("\n");

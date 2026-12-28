@@ -8,6 +8,7 @@
 use std::sync::{mpsc, Mutex};
 
 use gtk::prelude::*;
+use tauri::window::Color;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use super::{initial_lines, OverlayConfig, OverlayResult, OverlayStep, OverlayView};
@@ -54,8 +55,7 @@ pub fn run_overlay(config: OverlayConfig) -> Result<OverlayResult, String> {
             segments,
             mid_m1,
             mid_m2,
-            color1: config.color1,
-            color2: config.color2,
+            colors: config.colors,
         };
         s.view = Some(view.clone());
         s.tx = Some(tx);
@@ -65,7 +65,7 @@ pub fn run_overlay(config: OverlayConfig) -> Result<OverlayResult, String> {
     // Windows that are already open pick the new step up from this event; new
     // ones fetch it with the `overlay_view` command once their page has loaded.
     let _ = app.emit(VIEW_EVENT, &view);
-    open_windows(app, view.monitors.len(), view.m1_idx)?;
+    open_windows(app, &view)?;
 
     rx.recv()
         .map_err(|_| "Calibration cancelled".to_string())
@@ -123,8 +123,14 @@ fn cancel_pending() {
 
 /// Open a full-screen overlay window on every GDK monitor that doesn't have one.
 /// Monitor ids are GDK monitor indices (see `monitors::linux`).
-fn open_windows(app: &tauri::AppHandle, count: usize, focus_idx: usize) -> Result<(), String> {
-    for idx in 0..count {
+fn open_windows(app: &tauri::AppHandle, view: &OverlayView) -> Result<(), String> {
+    // The page is painted before its script has drawn anything; without this the
+    // screens would first flash in the app's own (possibly light) background.
+    let [r, g, b] = view.colors.inactive;
+    let page_background =
+        format!("document.documentElement.style.setProperty('--bg-primary','rgb({r},{g},{b})')");
+
+    for idx in 0..view.monitors.len() {
         let label = format!("{LABEL_PREFIX}{idx}");
         if app.get_webview_window(&label).is_some() {
             continue;
@@ -132,6 +138,8 @@ fn open_windows(app: &tauri::AppHandle, count: usize, focus_idx: usize) -> Resul
 
         let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
             .title("Spanright Calibrate")
+            .background_color(Color(r, g, b, 255))
+            .initialization_script(&page_background)
             .decorations(false)
             .always_on_top(true)
             .skip_taskbar(true)
@@ -165,7 +173,7 @@ fn open_windows(app: &tauri::AppHandle, count: usize, focus_idx: usize) -> Resul
 
     // Give keyboard focus to an overlay on the calibrated pair so Enter, Esc and
     // the arrow keys work without clicking first.
-    if let Some(w) = app.get_webview_window(&format!("{LABEL_PREFIX}{focus_idx}")) {
+    if let Some(w) = app.get_webview_window(&format!("{LABEL_PREFIX}{}", view.m1_idx)) {
         let _ = w.set_focus();
     }
     Ok(())

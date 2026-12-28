@@ -61,6 +61,7 @@ Linux support is newer than Windows support, so please [open an issue](https://g
 - **Calibration** opens one full-screen overlay window per monitor. If your window manager puts an overlay on the wrong monitor, please report it with your desktop environment name.
 - **Editing the virtual layout** (the **Edit** / **Apply** feature) works on X11 through `xrandr`. Wayland doesn't let apps move monitors, so use your desktop's display settings there. Calibration and export work the same either way.
 - **Fractional scaling on Wayland** (for example 125% or 150%): GTK reports a rounded-up scale, so the resolution is looked up in the monitor's list of supported modes. If the resolution shown is still wrong, please report it with your desktop environment and scale.
+- **Updating the AppImage:** releases after 1.3.0 include update information, so [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) and tools like Gear Lever can update the app for you.
 - **Blank window or crash on start:** if you use the AppImage, make sure it's a version after 1.2.1. That one didn't work with recent graphics drivers (Mesa), for example on Fedora 44. If a newer one fails, try starting it with `GDK_BACKEND=x11` or `WEBKIT_DISABLE_DMABUF_RENDERER=1` in front of the command, and report which one helped.
 
 ## What it does
@@ -81,7 +82,9 @@ Most multi-monitor setups have monitors of different sizes, pixel densities, and
 
 6. **Detailed monitor info** — each detected monitor has an info panel showing everything the OS and EDID data can provide: manufacturer, model, serial number, manufacture date, native resolution, color format, bit depth, gamma, refresh rate range, connection type, and more.
 
-7. **Remembers your setup** — the last calibration, manual monitor sizes and overlay line colors are kept between runs. The calibration is shown only while the same monitors are connected, on the same sides and at the same resolutions, so results from another setup are never exported by mistake.
+7. **Remembers your setup** — the last calibration, manual monitor sizes and overlay colors are kept between runs. The calibration is shown only while the same monitors are connected, on the same sides and at the same resolutions, so results from another setup are never exported by mistake.
+
+The app follows your system's light or dark theme; you can pick one yourself in **Settings**. The line and background colors used during calibration are also set there. They are separate from the theme because a dark background is best for lining things up, as glare from bright screens makes the lines harder to match.
 
 On startup the app asks GitHub whether a newer version has been released and shows a notice if so. You can turn this off in **Settings**. Nothing about your setup is sent.
 
@@ -188,11 +191,14 @@ spanright-calibrate/
 │   │   ├── CalibrationPanel.tsx  # Calibration controls + results
 │   │   ├── ExportPanel.tsx       # Export buttons
 │   │   ├── StatusBar.tsx         # Monitor count + refresh
+│   │   ├── SettingsDialog.tsx    # Theme, calibration colors, update check
 │   │   └── AboutDialog.tsx       # About modal
 │   ├── hooks/
 │   │   └── useTauriCommands.ts   # Tauri invoke wrappers
 │   ├── calibrationStore.ts       # Remembered calibration, matched to the connected monitors
 │   ├── layoutEdit.ts             # Virtual layout editing + validation
+│   ├── theme.ts                  # Light/dark theme
+│   ├── color.ts                  # Color conversion + contrast
 │   ├── updateCheck.ts            # New version check
 │   ├── *.test.ts                 # Vitest tests
 │   ├── spanrightUrl.ts           # Spanright URL encoder
@@ -200,7 +206,7 @@ spanright-calibrate/
 └── src-tauri/                    # Rust backend
     └── src/
         ├── lib.rs                # Tauri commands
-        ├── settings.rs           # Remembered monitor sizes and line colors
+        ├── settings.rs           # Remembered monitor sizes and overlay colors
         ├── gtk_main.rs           # Linux: GTK main-thread helpers
         ├── linux_env.rs          # Linux: NVIDIA workaround, clean environment for other programs
         ├── monitors/
@@ -212,6 +218,7 @@ spanright-calibrate/
         ├── calibration/
         │   ├── overlay/
         │   │   ├── mod.rs        # Shared overlay types + starting line positions
+        │   │   ├── colors.rs     # Overlay colors shaded from the chosen background
         │   │   ├── win.rs        # Windows: native fullscreen overlay (GDI drawing)
         │   │   └── linux.rs      # Linux: per-monitor full-screen webview windows
         │   └── mod.rs            # Calibration flow + math

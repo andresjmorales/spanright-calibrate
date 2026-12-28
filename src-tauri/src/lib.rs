@@ -74,17 +74,49 @@ fn clear_monitor_diagonal(
 fn set_overlay_colors(
     color1: [u8; 3],
     color2: [u8; 3],
+    background: [u8; 3],
     settings: tauri::State<'_, SettingsStore>,
 ) -> Result<(), String> {
-    settings.update(|s| s.overlay_colors = [color1, color2]);
+    settings.update(|s| {
+        s.overlay_colors = [color1, color2];
+        s.overlay_background = background;
+    });
     Ok(())
 }
 
 #[tauri::command]
 fn get_overlay_colors(
     settings: tauri::State<'_, SettingsStore>,
-) -> Result<[[u8; 3]; 2], String> {
-    Ok(settings.get().overlay_colors)
+) -> Result<[[u8; 3]; 3], String> {
+    let s = settings.get();
+    let [color1, color2] = s.overlay_colors;
+    Ok([color1, color2, s.overlay_background])
+}
+
+/// Match the window frame and native dialogs to the theme chosen in Settings:
+/// "light", "dark", or anything else to follow the system.
+#[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), String> {
+    use tauri::Theme;
+    let chosen = match theme.as_str() {
+        "light" => Some(Theme::Light),
+        "dark" => Some(Theme::Dark),
+        _ => None,
+    };
+    window.set_theme(chosen).map_err(|e| e.to_string())?;
+    // On Linux "no theme" means light rather than the system's. Set the system's
+    // explicitly; later system changes still come through and replace it.
+    #[cfg(target_os = "linux")]
+    if chosen.is_none() {
+        let system = window.theme().map_err(|e| e.to_string())?;
+        window.set_theme(Some(system)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn overlay_colors(settings: &SettingsStore) -> calibration::OverlayColors {
+    let s = settings.get();
+    calibration::OverlayColors::new(s.overlay_colors, s.overlay_background)
 }
 
 #[cfg(windows)]
@@ -93,8 +125,8 @@ fn start_calibration(
     settings: tauri::State<'_, SettingsStore>,
 ) -> Result<Vec<calibration::CalibrationResult>, String> {
     let monitors = get_monitors(&settings)?;
-    let c = settings.get().overlay_colors;
-    calibration::run_calibration(&monitors, c[0], c[1])
+    let colors = overlay_colors(&settings);
+    calibration::run_calibration(&monitors, colors)
 }
 
 /// On Linux the overlay windows are driven by the GTK main loop, so calibration
@@ -105,8 +137,8 @@ async fn start_calibration(
     settings: tauri::State<'_, SettingsStore>,
 ) -> Result<Vec<calibration::CalibrationResult>, String> {
     let monitors = get_monitors(&settings)?;
-    let c = settings.get().overlay_colors;
-    tauri::async_runtime::spawn_blocking(move || calibration::run_calibration(&monitors, c[0], c[1]))
+    let colors = overlay_colors(&settings);
+    tauri::async_runtime::spawn_blocking(move || calibration::run_calibration(&monitors, colors))
         .await
         .map_err(|e| format!("Calibration failed: {e}"))?
 }
@@ -282,6 +314,7 @@ pub fn run() {
             get_monitor_info,
             set_overlay_colors,
             get_overlay_colors,
+            set_window_theme,
             start_calibration,
             export_calibration_json,
             save_calibration_file,
