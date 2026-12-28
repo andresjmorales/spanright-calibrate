@@ -61,7 +61,7 @@ Linux support is newer than Windows support, so please [open an issue](https://g
 - **Calibration** opens one full-screen overlay window per monitor. If your window manager puts an overlay on the wrong monitor, please report it with your desktop environment name.
 - **Editing the virtual layout** (the **Edit** / **Apply** feature) works on X11 through `xrandr`. Wayland doesn't let apps move monitors, so use your desktop's display settings there. Calibration and export work the same either way.
 - **Fractional scaling on Wayland** (for example 125% or 150%): GTK reports a rounded-up scale, so the resolution is looked up in the monitor's list of supported modes. If the resolution shown is still wrong, please report it with your desktop environment and scale.
-- **Updating the AppImage:** releases after 1.3.0 include update information, so [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) and tools like Gear Lever can update the app for you.
+- **Updating the AppImage:** version 1.4.0 and later include update information, so [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) and tools like Gear Lever can update the app for you.
 - **Blank window or crash on start:** if you use the AppImage, make sure it's a version after 1.2.1. That one didn't work with recent graphics drivers (Mesa), for example on Fedora 44. If a newer one fails, try starting it with `GDK_BACKEND=x11` or `WEBKIT_DISABLE_DMABUF_RENDERER=1` in front of the command, and report which one helped.
 
 ## What it does
