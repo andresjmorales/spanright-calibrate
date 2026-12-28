@@ -8,7 +8,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use super::{initial_lines, MonitorRect, OverlayConfig, OverlayResult, OverlayStep};
+use super::{initial_lines, MonitorRect, OverlayColors, OverlayConfig, OverlayResult, OverlayStep};
 
 struct State {
     step: OverlayStep,
@@ -18,8 +18,7 @@ struct State {
     monitor_labels: Vec<String>,
     bind_horizontal: bool,
 
-    color1: [u8; 3],
-    color2: [u8; 3],
+    colors: OverlayColors,
 
     segments: [i32; 4],
     gap: i32,
@@ -37,7 +36,7 @@ struct State {
     cancelled: bool,
 }
 
-fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
+fn rgb([r, g, b]: [u8; 3]) -> COLORREF {
     COLORREF(r as u32 | ((g as u32) << 8) | ((b as u32) << 16))
 }
 
@@ -73,8 +72,7 @@ fn run_overlay_window(config: OverlayConfig) -> Result<OverlayResult, String> {
             monitors: config.monitors,
             monitor_labels: config.monitor_labels,
             bind_horizontal: config.bind_horizontal,
-            color1: config.color1,
-            color2: config.color2,
+            colors: config.colors,
             segments: initial_segments,
             gap: 0,
             mid_m1,
@@ -357,17 +355,17 @@ unsafe fn draw_scale(state: &State, hdc: HDC) {
 
     fill_background(hdc, state);
 
-    draw_monitor_frame(hdc, m1);
-    draw_monitor_frame(hdc, m2);
+    draw_monitor_frame(hdc, m1, rgb(state.colors.frame));
+    draw_monitor_frame(hdc, m2, rgb(state.colors.frame));
 
     for (i, m) in state.monitors.iter().enumerate() {
         if let Some(label) = state.monitor_labels.get(i) {
-            draw_monitor_label(hdc, m, label);
+            draw_monitor_label(hdc, m, label, rgb(state.colors.label));
         }
     }
 
-    let color1 = rgb(state.color1[0], state.color1[1], state.color1[2]);
-    let color2 = rgb(state.color2[0], state.color2[1], state.color2[2]);
+    let color1 = rgb(state.colors.line1);
+    let color2 = rgb(state.colors.line2);
     let line_h = 6;
 
     if state.bind_horizontal {
@@ -392,8 +390,8 @@ unsafe fn draw_scale(state: &State, hdc: HDC) {
         "Drag each colored line so it sits at the same physical left-right position on both displays.  \
          Keep both lines far apart for best accuracy.  |  Arrow keys: \u{00B1}1px  |  Enter: confirm  |  Esc: cancel"
     };
-    draw_text_at(hdc, m1.x + 20, m1.y + m1.h - 60, text);
-    draw_text_at(hdc, m2.x + 20, m2.y + m2.h - 60, text);
+    draw_text_at(hdc, m1.x + 20, m1.y + m1.h - 60, text, rgb(state.colors.text));
+    draw_text_at(hdc, m2.x + 20, m2.y + m2.h - 60, text, rgb(state.colors.text));
 }
 
 unsafe fn draw_gap(state: &State, hdc: HDC) {
@@ -401,17 +399,17 @@ unsafe fn draw_gap(state: &State, hdc: HDC) {
     let m2 = &state.monitors[state.m2_idx];
 
     fill_background(hdc, state);
-    draw_monitor_frame(hdc, m1);
-    draw_monitor_frame(hdc, m2);
+    draw_monitor_frame(hdc, m1, rgb(state.colors.frame));
+    draw_monitor_frame(hdc, m2, rgb(state.colors.frame));
 
     for (i, m) in state.monitors.iter().enumerate() {
         if let Some(label) = state.monitor_labels.get(i) {
-            draw_monitor_label(hdc, m, label);
+            draw_monitor_label(hdc, m, label, rgb(state.colors.label));
         }
     }
 
-    let color1 = rgb(state.color1[0], state.color1[1], state.color1[2]);
-    let color2 = rgb(state.color2[0], state.color2[1], state.color2[2]);
+    let color1 = rgb(state.colors.line1);
+    let color2 = rgb(state.colors.line2);
     let gap = state.gap;
     let pen_w = 4;
 
@@ -465,15 +463,15 @@ unsafe fn draw_gap(state: &State, hdc: HDC) {
         "Gap: {}px  |  Drag or arrow keys to adjust so both diagonal lines are aligned  |  Enter: confirm  |  Esc: cancel",
         gap
     );
-    draw_text_at(hdc, m1.x + 20, m1.y + m1.h - 40, &text);
-    draw_text_at(hdc, m2.x + 20, m2.y + m2.h - 40, &text);
+    draw_text_at(hdc, m1.x + 20, m1.y + m1.h - 40, &text, rgb(state.colors.text));
+    draw_text_at(hdc, m2.x + 20, m2.y + m2.h - 40, &text, rgb(state.colors.text));
 }
 
 unsafe fn fill_background(hdc: HDC, state: &State) {
     let vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
     let vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
 
-    let bg = CreateSolidBrush(rgb(10, 12, 18));
+    let bg = CreateSolidBrush(rgb(state.colors.inactive));
     let full = RECT {
         left: 0,
         top: 0,
@@ -483,8 +481,8 @@ unsafe fn fill_background(hdc: HDC, state: &State) {
     FillRect(hdc, &full, bg);
     DeleteObject(HGDIOBJ(bg.0));
 
-    // Slightly lighter bg on paired monitors
-    let light = CreateSolidBrush(rgb(22, 25, 32));
+    // The pair being calibrated stands out from the other monitors.
+    let pair = CreateSolidBrush(rgb(state.colors.background));
     for &idx in &[state.m1_idx, state.m2_idx] {
         let m = &state.monitors[idx];
         let r = RECT {
@@ -493,13 +491,13 @@ unsafe fn fill_background(hdc: HDC, state: &State) {
             right: m.x + m.w,
             bottom: m.y + m.h,
         };
-        FillRect(hdc, &r, light);
+        FillRect(hdc, &r, pair);
     }
-    DeleteObject(HGDIOBJ(light.0));
+    DeleteObject(HGDIOBJ(pair.0));
 }
 
-unsafe fn draw_monitor_frame(hdc: HDC, m: &MonitorRect) {
-    let pen = CreatePen(PS_SOLID, 1, rgb(60, 65, 80));
+unsafe fn draw_monitor_frame(hdc: HDC, m: &MonitorRect, color: COLORREF) {
+    let pen = CreatePen(PS_SOLID, 1, color);
     let old = SelectObject(hdc, HGDIOBJ(pen.0));
     let null_brush = GetStockObject(NULL_BRUSH);
     let old_brush = SelectObject(hdc, null_brush);
@@ -532,14 +530,14 @@ unsafe fn draw_line(hdc: HDC, x1: i32, y1: i32, x2: i32, y2: i32, color: COLORRE
     DeleteObject(HGDIOBJ(pen.0));
 }
 
-unsafe fn draw_text_at(hdc: HDC, x: i32, y: i32, text: &str) {
+unsafe fn draw_text_at(hdc: HDC, x: i32, y: i32, text: &str, color: COLORREF) {
     SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, rgb(160, 165, 175));
+    SetTextColor(hdc, color);
     let wide: Vec<u16> = text.encode_utf16().collect();
     TextOutW(hdc, x, y, &wide);
 }
 
-unsafe fn draw_monitor_label(hdc: HDC, m: &MonitorRect, label: &str) {
+unsafe fn draw_monitor_label(hdc: HDC, m: &MonitorRect, label: &str, color: COLORREF) {
     if label.is_empty() {
         return;
     }
@@ -564,7 +562,7 @@ unsafe fn draw_monitor_label(hdc: HDC, m: &MonitorRect, label: &str) {
     );
     let old_font = SelectObject(hdc, HGDIOBJ(font.0));
     SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, rgb(80, 85, 105));
+    SetTextColor(hdc, color);
 
     let lines: Vec<&str> = label.lines().collect();
     let line_spacing = font_height + 6;

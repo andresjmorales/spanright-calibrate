@@ -1,19 +1,36 @@
+/* Each color is light-dark(light, dark). Which one applies follows the system,
+   unless Settings forces one through data-theme (see theme.ts). */
 :root {
-  --bg-primary: #0f1117;
-  --bg-secondary: #1a1d27;
-  --bg-card: #222633;
-  --bg-card-hover: #2a2e3d;
-  --text-primary: #e8eaed;
-  --text-secondary: #9aa0a6;
-  --text-muted: #5f6368;
-  --accent: #6c8dfa;
-  --accent-hover: #8da6fb;
-  --success: #4caf7d;
-  --warning: #f5a623;
-  --error: #e74c6f;
-  --border: #2e3241;
+  color-scheme: light dark;
+  --bg-primary: light-dark(#f4f5f8, #0f1117);
+  --bg-secondary: light-dark(#ffffff, #1a1d27);
+  --bg-card: light-dark(#ffffff, #222633);
+  --bg-card-hover: light-dark(#eceef4, #2a2e3d);
+  --text-primary: light-dark(#1b1e27, #e8eaed);
+  --text-secondary: light-dark(#535966, #9aa0a6);
+  --text-muted: light-dark(#6a707d, #5f6368);
+  --accent: light-dark(#4360d0, #6c8dfa);
+  --accent-hover: light-dark(#334db3, #8da6fb);
+  --success: light-dark(#23764b, #4caf7d);
+  --warning: light-dark(#975900, #f5a623);
+  --error: light-dark(#c42d50, #e74c6f);
+  --border: light-dark(#d5d9e2, #2e3241);
+  --monitor-text-1: light-dark(#334db3, #a8bffc);
+  --monitor-text-2: light-dark(#1f6841, #8fd4ad);
+  --monitor-text-3: light-dark(#7d4a00, #f5c96a);
+  --monitor-text-4: light-dark(#a82443, #f0a0b4);
+  --monitor-text-5: light-dark(#6237b5, #c4aef5);
+  --monitor-text-6: light-dark(#17686a, #90dede);
   --radius: 8px;
   --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -497,7 +514,7 @@ html, body, #root {
   justify-content: space-between;
   align-items: baseline;
   padding: 5px 0;
-  border-bottom: 1px solid rgba(46, 50, 65, 0.5);
+  border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
 
@@ -663,6 +680,34 @@ html, body, #root {
   font-size: 11px;
   color: var(--text-muted);
   margin-left: auto;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.settings-select {
+  padding: 5px 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.settings-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.settings-warning {
+  font-size: 12px;
+  color: var(--warning);
+  margin-top: 4px;
 }
 
 .settings-actions {

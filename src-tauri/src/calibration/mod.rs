@@ -2,15 +2,16 @@ pub mod flow;
 pub mod overlay;
 pub mod pair;
 
+pub use overlay::OverlayColors;
 pub use pair::CalibrationResult;
 
 use crate::monitors::Monitor;
 
-pub fn run_calibration(monitors: &[Monitor], color1: [u8; 3], color2: [u8; 3]) -> Result<Vec<CalibrationResult>, String> {
+pub fn run_calibration(monitors: &[Monitor], colors: OverlayColors) -> Result<Vec<CalibrationResult>, String> {
     if monitors.len() < 2 {
         return Err("Need at least 2 monitors for calibration".to_string());
     }
-    let result = run_pairs(monitors, color1, color2);
+    let result = run_pairs(monitors, colors);
     overlay::close_all();
     result
 }
@@ -30,7 +31,7 @@ fn virtual_origin(monitors: &[Monitor]) -> (i32, i32) {
     )
 }
 
-fn run_pairs(monitors: &[Monitor], color1: [u8; 3], color2: [u8; 3]) -> Result<Vec<CalibrationResult>, String> {
+fn run_pairs(monitors: &[Monitor], colors: OverlayColors) -> Result<Vec<CalibrationResult>, String> {
 
     let pairs = flow::compute_calibration_order(monitors);
     let mut results = Vec::new();
@@ -75,8 +76,7 @@ fn run_pairs(monitors: &[Monitor], color1: [u8; 3], color2: [u8; 3]) -> Result<V
             monitor_labels: monitor_labels.clone(),
             bind_horizontal,
             temp_middles: None,
-            color1,
-            color2,
+            colors,
         })?;
 
         if scale_result.cancelled {
@@ -100,8 +100,7 @@ fn run_pairs(monitors: &[Monitor], color1: [u8; 3], color2: [u8; 3]) -> Result<V
             monitor_labels: monitor_labels.clone(),
             bind_horizontal,
             temp_middles: Some([temp_mid_m1, temp_mid_m2]),
-            color1,
-            color2,
+            colors,
         })?;
 
         if gap_result.cancelled {

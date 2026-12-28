@@ -43,12 +43,12 @@ interface DragState {
 }
 
 const COLORS = [
-  { bg: "rgba(108,141,250,0.18)", border: "#6c8dfa", text: "#a8bffc" },
-  { bg: "rgba(76,175,125,0.18)", border: "#4caf7d", text: "#8fd4ad" },
-  { bg: "rgba(245,166,35,0.18)", border: "#f5a623", text: "#f5c96a" },
-  { bg: "rgba(231,76,111,0.18)", border: "#e74c6f", text: "#f0a0b4" },
-  { bg: "rgba(160,120,240,0.18)", border: "#a078f0", text: "#c4aef5" },
-  { bg: "rgba(80,200,200,0.18)", border: "#50c8c8", text: "#90dede" },
+  { bg: "rgba(108,141,250,0.18)", border: "#6c8dfa", text: "var(--monitor-text-1)" },
+  { bg: "rgba(76,175,125,0.18)", border: "#4caf7d", text: "var(--monitor-text-2)" },
+  { bg: "rgba(245,166,35,0.18)", border: "#f5a623", text: "var(--monitor-text-3)" },
+  { bg: "rgba(231,76,111,0.18)", border: "#e74c6f", text: "var(--monitor-text-4)" },
+  { bg: "rgba(160,120,240,0.18)", border: "#a078f0", text: "var(--monitor-text-5)" },
+  { bg: "rgba(80,200,200,0.18)", border: "#50c8c8", text: "var(--monitor-text-6)" },
 ];
 
 const ARROWS: Record<string, [number, number]> = {
@@ -384,7 +384,7 @@ export default function MonitorLayoutMap({ monitors, onApplied, results }: Props
                   height={h}
                   rx={4}
                   fill={color.bg}
-                  stroke={isSel ? "#fff" : color.border}
+                  stroke={isSel ? "var(--text-primary)" : color.border}
                   strokeWidth={isSel ? 2.5 : 1.5}
                 />
                 <text

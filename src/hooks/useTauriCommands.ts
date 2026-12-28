@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { RGB } from "../color";
 import type { CalibrationResult, Monitor } from "../types";
 
 export async function discoverMonitors(): Promise<Monitor[]> {
@@ -39,15 +40,22 @@ export async function openUrl(url: string): Promise<void> {
   return invoke<void>("open_url", { url });
 }
 
-export async function getOverlayColors(): Promise<[[number, number, number], [number, number, number]]> {
-  return invoke<[[number, number, number], [number, number, number]]>("get_overlay_colors");
+/** Line 1, line 2 and background of the calibration overlay. */
+export async function getOverlayColors(): Promise<[RGB, RGB, RGB]> {
+  return invoke<[RGB, RGB, RGB]>("get_overlay_colors");
 }
 
 export async function setOverlayColors(
-  color1: [number, number, number],
-  color2: [number, number, number]
+  color1: RGB,
+  color2: RGB,
+  background: RGB
 ): Promise<void> {
-  return invoke<void>("set_overlay_colors", { color1, color2 });
+  return invoke<void>("set_overlay_colors", { color1, color2, background });
+}
+
+/** Match the title bar and native dialogs to the app theme. */
+export async function setWindowTheme(theme: "system" | "light" | "dark"): Promise<void> {
+  return invoke<void>("set_window_theme", { theme });
 }
 
 export interface EdidInfo {
